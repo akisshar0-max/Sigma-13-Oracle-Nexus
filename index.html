@@ -34,22 +34,133 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .meter-wrap { margin: 14px 0; }
+    .meter-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: #172233;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 24%;
+      background: linear-gradient(90deg, #00f3ff, #e5b85b);
+      transition: width 0.25s ease;
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(13, 1fr);
+      gap: 4px;
+      margin: 12px 0 14px;
+    }
+    .step {
+      height: 24px;
+      border-radius: 5px;
+      border: 1px solid #263850;
+      background: #101a28;
+      color: #9fb3c8;
+      font-size: 0.7rem;
+      cursor: pointer;
+    }
+    .step.on { background: #00f3ff; color: #06090f; font-weight: 700; }
+    .step.now { outline: 2px solid #e5b85b; }
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border-radius: 8px;
+      border: 1px solid #263850;
+      background: #070c14;
+      color: #e8eff6;
+      padding: 8px 10px;
+      font-family: inherit;
+      resize: vertical;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
   <div class="box">
     <h1>SIGMA-13 ORACLE NEXUS</h1>
     <p id="status">Paso 1 listo: GitHub Pages está sirviendo este archivo.</p>
-    <button type="button" id="pingBtn">PROBAR PULSO 369 HZ</button>
+    <div class="meter-wrap">
+      <div id="emotionLabel">Intensidad emocional: 24% · Calma</div>
+      <div class="meter-bar"><div class="meter-fill" id="emotionFill"></div></div>
+    </div>
+    <textarea id="moodInput" rows="2" placeholder="Escribe algo para medir intensidad..."></textarea>
+    <div class="steps" id="stepsGrid"></div>
+    <div class="row">
+      <button type="button" id="pingBtn">PROBAR PULSO 369 HZ</button>
+      <button type="button" id="seqBtn">PLAY 13 PASOS</button>
+    </div>
   </div>
   <script>
     let count = 0;
+    const steps = [1,0,1,0,1,1,0,1,0,1,0,1,1];
+    let currentStep = -1;
+    let timer = null;
+
+    const statusEl = document.getElementById('status');
+    const moodInput = document.getElementById('moodInput');
+    const emotionLabel = document.getElementById('emotionLabel');
+    const emotionFill = document.getElementById('emotionFill');
+    const stepsGrid = document.getElementById('stepsGrid');
+    const seqBtn = document.getElementById('seqBtn');
+
+    function updateEmotion(text) {
+      const clean = (text || '').trim();
+      let score = 24 + Math.min(35, clean.length * 0.8);
+      score += Math.min(25, ((clean.match(/!/g) || []).length * 10));
+      const upper = (clean.match(/[A-ZÁÉÍÓÚÑ]/g) || []).length;
+      if (clean.length >= 4 && upper / clean.length > 0.45) score += 16;
+      score = Math.max(5, Math.min(100, Math.round(score)));
+      const tag = score >= 80 ? 'Carga alta' : score >= 58 ? 'Pulso' : score >= 36 ? 'Enfoque' : 'Calma';
+      emotionFill.style.width = `${score}%`;
+      emotionLabel.textContent = `Intensidad emocional: ${score}% · ${tag}`;
+    }
+
+    function renderSteps() {
+      stepsGrid.innerHTML = '';
+      steps.forEach((on, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `step ${on ? 'on' : ''} ${i === currentStep ? 'now' : ''}`;
+        btn.textContent = String(i + 1);
+        btn.addEventListener('click', () => {
+          steps[i] = steps[i] ? 0 : 1;
+          renderSteps();
+        });
+        stepsGrid.appendChild(btn);
+      });
+    }
+
     document.getElementById('pingBtn').addEventListener('click', () => {
       count += 1;
-      document.getElementById('status').textContent = `Pulso #${count} activo · Eje 13 · 369 Hz.`;
+      statusEl.textContent = `Pulso #${count} activo · Eje 13 · 369 Hz.`;
     });
+
+    seqBtn.addEventListener('click', () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+        currentStep = -1;
+        seqBtn.textContent = 'PLAY 13 PASOS';
+        renderSteps();
+        return;
+      }
+      seqBtn.textContent = 'STOP';
+      timer = setInterval(() => {
+        currentStep = (currentStep + 1) % 13;
+        if (steps[currentStep]) {
+          statusEl.textContent = `Paso ${currentStep + 1}/13 activo · 66 BPM.`;
+        }
+        renderSteps();
+      }, 909);
+    });
+
+    moodInput.addEventListener('input', (e) => updateEmotion(e.target.value));
+    renderSteps();
   </script>
 </body>
 </html>
-
 
