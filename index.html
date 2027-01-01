@@ -1,1 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sigma-13 Oracle Nexus — Test</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: #06090f;
+      color: #e8eff6;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .box {
+      max-width: 460px;
+      width: 100%;
+      border: 1px solid #00f3ff;
+      border-radius: 12px;
+      padding: 20px;
+      background: #0c131d;
+    }
+    h1 { margin: 0 0 8px; color: #00f3ff; font-size: 1.25rem; }
+    p { margin: 0 0 14px; opacity: 0.85; line-height: 1.45; }
+    button {
+      background: #00f3ff;
+      color: #06090f;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>SIGMA-13 ORACLE NEXUS</h1>
+    <p id="status">Paso 1 listo: GitHub Pages está sirviendo este archivo.</p>
+    <button type="button" id="pingBtn">PROBAR PULSO 369 HZ</button>
+  </div>
+  <script>
+    let count = 0;
+    document.getElementById('pingBtn').addEventListener('click', () => {
+      count += 1;
+      document.getElementById('status').textContent = `Pulso #${count} activo · Eje 13 · 369 Hz.`;
+    });
+  </script>
+</body>
+</html>
+
 
