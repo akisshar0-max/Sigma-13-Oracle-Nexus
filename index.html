@@ -1,1 +1,433 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Sigma-13 Oracle Nexus</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #050608;
+      --core: #00f3ff;
+      --ring: rgba(0, 243, 255, 0.32);
+      --text: #e8eff6;
+      --panel: rgba(8, 12, 18, 0.84);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-x: hidden;
+    }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+    .topbar, .workspace { position: relative; z-index: 10; }
+    .topbar {
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(to bottom, rgba(5, 6, 8, 0.92), rgba(5, 6, 8, 0));
+    }
+    .hud { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.74rem; align-items: center; }
+    .hud strong { color: var(--core); font-weight: normal; }
+    .meter-wrap { display: inline-flex; align-items: center; gap: 6px; }
+    .meter-bar { width: 76px; height: 7px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+    .meter-fill { height: 100%; width: 24%; background: var(--core); transition: width 0.25s ease; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    button {
+      background: var(--panel);
+      border: 1px solid var(--ring);
+      color: var(--core);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.66rem;
+      letter-spacing: 0.7px;
+      cursor: pointer;
+    }
+    button.active, button:hover { background: rgba(0, 243, 255, 0.16); border-color: var(--core); }
+    .workspace {
+      width: 95%;
+      max-width: 980px;
+      margin: 8px auto 16px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 12px;
+    }
+    @media (max-width: 820px) { .workspace { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--ring);
+      border-radius: 10px;
+      padding: 12px;
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.15rem;
+      letter-spacing: 2px;
+      text-shadow: 0 0 12px var(--core);
+    }
+    .sub { font-size: 0.72rem; opacity: 0.75; }
+    #log {
+      min-height: 170px;
+      max-height: 36dvh;
+      overflow-y: auto;
+      border-left: 2px solid var(--core);
+      padding: 8px 10px;
+      font-size: 0.86rem;
+      line-height: 1.45;
+    }
+    .msg-user { color: #ffd166; margin-top: 8px; }
+    .msg-meta { font-size: 0.68rem; opacity: 0.65; }
+    .msg-img { max-width: 100%; border-radius: 8px; margin-top: 6px; border: 1px solid var(--ring); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input[type="text"], input[type="password"], input[type="number"], textarea, select {
+      background: rgba(4, 7, 11, 0.88);
+      border: 1px solid var(--ring);
+      color: #fff;
+      border-radius: 6px;
+      padding: 9px 10px;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    input[type="text"], textarea { flex: 1; }
+    textarea { min-height: 76px; resize: vertical; }
+    .steps { display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px; }
+    .step { padding: 8px 0; text-align: center; font-size: 0.65rem; }
+    .step.on { background: rgba(0, 243, 255, 0.22); border-color: var(--core); color: #fff; }
+    .step.now { box-shadow: 0 0 10px #fff; border-color: #fff; }
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+      display: none; align-items: center; justify-content: center; z-index: 60; padding: 16px;
+    }
+    .modal.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 440px; background: #0b0f16;
+      border: 1px solid var(--core); border-radius: 10px; padding: 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="nexusCanvas"></canvas>
 
+  <header class="topbar">
+    <div class="hud">
+      <span>EJE: <strong>13</strong></span>
+      <span>HZ: <strong id="hudHz">369</strong></span>
+      <span>ÁNIMO: <strong id="hudMood">CALMA</strong></span>
+      <span class="meter-wrap">
+        <span>EMOCIÓN: <strong id="hudEmotion">24%</strong></span>
+        <span class="meter-bar"><span class="meter-fill" id="emotionFill"></span></span>
+      </span>
+    </div>
+    <div class="actions">
+      <button type="button" id="audioBtn">AUDIO OFF</button>
+      <button type="button" id="voiceBtn">VOZ OFF</button>
+      <button type="button" id="motorBtn">MOTOR AI</button>
+      <button type="button" id="exportTxtBtn">.TXT</button>
+      <button type="button" id="exportJsonBtn">.JSON</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="card">
+      <div>
+        <h1>SIGMA-13 ORACLE NEXUS</h1>
+        <div class="sub">Todo en 1 archivo · Modo libre sin llave · Profundidad con MOTOR AI</div>
+      </div>
+
+      <div class="row">
+        <select id="modeSelect">
+          <option value="resonancia">Resonancia (Sin llave)</option>
+          <option value="narrativa">Narrativa · AI</option>
+          <option value="imagen">Imagen · AI</option>
+        </select>
+        <select id="lensSelect">
+          <option value="arco">Enfoque: Arco</option>
+          <option value="escena">Enfoque: Escena</option>
+          <option value="bitacora">Enfoque: Bitácora</option>
+        </select>
+      </div>
+
+      <div id="log">
+        <div><span style="color:var(--core)">Σ-13:</span> Bienvenido a <strong>Oracle Nexus</strong>. Toca el fondo para emitir ondas, usa el secuenciador de 13 pasos o escribe cualquier número/idea sin llave.</div>
+      </div>
+
+      <div class="row">
+        <input type="text" id="chatInput" placeholder="Escribe un número (ej. 616), pregunta o idea..." autocomplete="off">
+        <button type="button" id="sendBtn">ENVIAR</button>
+      </div>
+    </section>
+
+    <aside class="card">
+      <div>
+        <strong style="font-family:'Orbitron',sans-serif;font-size:0.82rem;color:var(--core)">SECUENCIADOR 13 PASOS (SIN LLAVE)</strong>
+        <div class="sub">Presets de álbum y pulso en vivo</div>
+      </div>
+
+      <div class="row">
+        <button type="button" class="preset-btn active" data-preset="genesis">Génesis</button>
+        <button type="button" class="preset-btn" data-preset="eco">Eco</button>
+        <button type="button" class="preset-btn" data-preset="codigo">Código</button>
+        <button type="button" id="seqPlayBtn">PLAY</button>
+        <input type="number" id="bpmInput" value="66" min="40" max="180" style="width:74px;">
+      </div>
+
+      <div class="steps" id="stepsGrid"></div>
+
+      <div>
+        <strong style="font-family:'Orbitron',sans-serif;font-size:0.82rem;color:var(--core)">ESTUDIO LOCAL (PLANTILLAS)</strong>
+      </div>
+      <div class="row">
+        <button type="button" class="tpl-btn" data-tpl="directo">Directo</button>
+        <button type="button" class="tpl-btn" data-tpl="poetico">Poético</button>
+        <button type="button" class="tpl-btn" data-tpl="escaleta">Escaleta</button>
+      </div>
+      <textarea id="studioArea" placeholder="Genera una plantilla o redacta aquí y envíala al núcleo..."></textarea>
+      <div class="row">
+        <button type="button" id="sendStudioBtn">MANDAR AL NÚCLEO</button>
+      </div>
+    </aside>
+  </main>
+
+  <div class="modal" id="motorModal" aria-hidden="true">
+    <div class="modal-box">
+      <strong style="font-family:'Orbitron',sans-serif;color:var(--core)">MOTOR AI · LLAVE Y PUENTE</strong>
+      <div class="sub">Tu llave se guarda solo en este navegador. Opcionalmente puedes indicar un puente propio (Worker/backend).</div>
+      <input type="password" id="apiKeyInput" placeholder="API Key de Google (AIza...)">
+      <input type="text" id="bridgeInput" placeholder="URL de puente AI opcional (https://...)">
+      <div class="row" style="justify-content:flex-end;">
+        <button type="button" id="clearMotorBtn">LIMPIAR</button>
+        <button type="button" id="closeMotorBtn">CERRAR</button>
+        <button type="button" id="saveMotorBtn" class="active">GUARDAR</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AXIS_CONFIG = {
+      axis: 13,
+      baseFreq: 369,
+      baseColor: '#00f3ff',
+      baseMood: 'CALMA',
+      storageKey: 'sigma13_nexus_api_key',
+      bridgeEndpointKey: 'sigma13_nexus_bridge_url',
+      presets: {
+        genesis: { bpm: 66, freq: 369, color: '#00f3ff', steps: [1,0,1,0,1,1,0,1,0,1,0,1,1] },
+        eco:     { bpm: 72, freq: 594, color: '#72efdd', steps: [1,1,0,1,0,0,1,1,0,1,1,0,1] },
+        codigo:  { bpm: 78, freq: 963, color: '#e5b85b', steps: [1,0,1,1,0,1,0,1,1,0,1,1,1] },
+      },
+    };
+
+    const cleanText = (raw) => String(raw || '').replace(/\$/g, '').trim();
+
+    function hexToRgba(hex, alpha) {
+      const clean = String(hex || AXIS_CONFIG.baseColor).replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+      const r = parseInt(full.slice(0, 2), 16) || 0;
+      const g = parseInt(full.slice(2, 4), 16) || 243;
+      const b = parseInt(full.slice(4, 6), 16) || 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function analyzeNumberMod13(num) {
+      const n = Math.abs(Math.trunc(num));
+      const mod13 = n % 13;
+      const rehom = 13 - mod13;
+      if (mod13 === 0) {
+        return { text: `${n} es múltiplo exacto del eje 13 (residuo 0). Se alinea con S(n) y vibra en 741 Hz.`, mood: 'EJE ALINEADO', freq: 741, color: '#ffffff', energy: 0.86 };
+      }
+      if (mod13 === 5) {
+        return { text: `${n} deja residuo 5 mod 13 (clase de 369 y 616). Retorno al núcleo con +${rehom}.`, mood: 'CLASE 5 MOD 13', freq: 666, color: '#e5b85b', energy: 0.78 };
+      }
+      const freqs = [369, 963, 594, 137, 741, 666, 1332];
+      const colors = ['#00f3ff', '#ff00aa', '#00ffaa', '#4ea8de', '#72efdd', '#e5b85b', '#ff6b35'];
+      return { text: `${n} deja residuo ${mod13} mod 13. Compensación al eje: +${rehom}.`, mood: `MOD ${mod13}`, freq: freqs[mod13 % freqs.length], color: colors[mod13 % colors.length], energy: 0.48 + (mod13 / 13) * 0.35 };
+    }
+
+    function computeEmotionIntensity(text = '') {
+      const trimmed = String(text || '').trim();
+      if (!trimmed) return { score: 24, label: 'Calma', energy: 0.28 };
+      let score = 28;
+      const exclamations = (trimmed.match(/!/g) || []).length;
+      const questions = (trimmed.match(/\?/g) || []).length;
+      const letters = trimmed.match(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g) || [];
+      const upper = trimmed.match(/[A-ZÁÉÍÓÚÜÑ]/g) || [];
+      const upperRatio = letters.length ? upper.length / letters.length : 0;
+      score += Math.min(28, trimmed.length * 0.35) + Math.min(22, exclamations * 9) + Math.min(10, questions * 4);
+      if (upperRatio > 0.45 && letters.length >= 4) score += 14;
+      if (/(calma|paz|tranquil|respira|suave|descans)/i.test(trimmed)) score -= 18;
+      if (/(urgente|caos|fuego|rabia|miedo|increíble|poder|vamos)/i.test(trimmed)) score += 14;
+      const clamped = Math.max(5, Math.min(100, Math.round(score)));
+      const label = clamped >= 80 ? 'Carga alta' : clamped >= 58 ? 'Pulso' : clamped >= 36 ? 'Enfoque' : 'Calma';
+      return { score: clamped, label, energy: Math.max(0.18, clamped / 100) };
+    }
+
+    function analyzeLocalOracle(text) {
+      const trimmed = String(text || '').trim();
+      const lower = trimmed.toLowerCase();
+      const emotion = computeEmotionIntensity(trimmed);
+      if (/^-?\d+$/.test(trimmed)) {
+        const num = analyzeNumberMod13(parseInt(trimmed, 10));
+        return { respuesta: num.text, animo: num.mood, frecuencia: num.freq, color: num.color, energia: Math.max(emotion.energy, num.energy), intensidad: emotion.score, source: 'ORACLE · LOCAL' };
+      }
+      if (lower.includes('arkhe')) {
+        return { respuesta: 'Eje ARKHE-SIGMA activo. El pivote 369 Hz sostiene el equilibrio entre estructura y apertura.', animo: 'PRINCIPIO PRIMARIO', frecuencia: 963, color: '#ff00aa', energia: 0.86, intensidad: Math.max(emotion.score, 76), source: 'ORACLE · LOCAL' };
+      }
+      if (/(hola|buenas|qué tal|que tal|hey|saludos)/i.test(trimmed)) {
+        return { respuesta: 'Nexus en línea sin llave. Prueba un número (ej. 616), activa el secuenciador de 13 pasos o usa el Estudio.', animo: 'RECEPTIVO', frecuencia: 369, color: '#00f3ff', energia: 0.45, intensidad: emotion.score, source: 'ORACLE · LOCAL' };
+      }
+      const checksum = Array.from(trimmed).reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % 13;
+      const freqs = [137, 369, 594, 666, 741, 963, 1332];
+      const colors = ['#4ea8de', '#00f3ff', '#00ffaa', '#e5b85b', '#72efdd', '#ff00aa', '#ff6b35'];
+      return { respuesta: `Lectura local (${emotion.label} ${emotion.score}% · mod 13 = ${checksum}). Para profundidad o imagen, conecta tu llave en MOTOR AI.`, animo: emotion.label.toUpperCase(), frecuencia: freqs[checksum % freqs.length], color: colors[checksum % colors.length], energia: emotion.energy, intensidad: emotion.score, source: 'ORACLE · LOCAL' };
+    }
+
+    class AudioVoiceEngine {
+      constructor() {
+        this.audioCtx = null; this.baseOsc = null; this.harmonicOsc = null; this.lfo = null; this.masterGain = null;
+        this.audioEnabled = false; this.voiceEnabled = false;
+      }
+      ensureAudio(initialFreq = AXIS_CONFIG.baseFreq) {
+        if (!this.audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          this.audioCtx = new AudioContext();
+          this.masterGain = this.audioCtx.createGain();
+          this.masterGain.gain.value = 0.0001;
+          this.masterGain.connect(this.audioCtx.destination);
+          this.baseOsc = this.audioCtx.createOscillator();
+          this.baseOsc.type = 'triangle';
+          this.baseOsc.frequency.value = initialFreq;
+          this.harmonicOsc = this.audioCtx.createOscillator();
+          this.harmonicOsc.type = 'sine';
+          this.harmonicOsc.frequency.value = initialFreq * 1.5;
+          const harmGain = this.audioCtx.createGain();
+          harmGain.gain.value = 0.32;
+          this.lfo = this.audioCtx.createOscillator();
+          this.lfo.type = 'sine';
+          this.lfo.frequency.value = 0.25;
+          const lfoGain = this.audioCtx.createGain();
+          lfoGain.gain.value = 8;
+          this.lfo.connect(lfoGain);
+          lfoGain.connect(this.baseOsc.frequency);
+          this.baseOsc.connect(this.masterGain);
+          this.harmonicOsc.connect(harmGain);
+          harmGain.connect(this.masterGain);
+          this.baseOsc.start(); this.harmonicOsc.start(); this.lfo.start();
+        }
+        if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+      }
+      toggleAudio(freq = AXIS_CONFIG.baseFreq) {
+        this.ensureAudio(freq);
+        this.audioEnabled = !this.audioEnabled;
+        const now = this.audioCtx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setTargetAtTime(this.audioEnabled ? 0.055 : 0.0001, now, 0.12);
+        return this.audioEnabled;
+      }
+      setFrequency(freq) {
+        if (!this.audioCtx || !this.baseOsc || !this.harmonicOsc) return;
+        const now = this.audioCtx.currentTime;
+        const safeFreq = Math.max(80, Math.min(1600, Number(freq) || AXIS_CONFIG.baseFreq));
+        this.baseOsc.frequency.setTargetAtTime(safeFreq, now, 0.12);
+        this.harmonicOsc.frequency.setTargetAtTime(safeFreq * 1.5, now, 0.12);
+      }
+      triggerStepPulse(stepFreq, energy = 0.6) {
+        if (!this.audioEnabled || !this.audioCtx) return;
+        const now = this.audioCtx.currentTime;
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(stepFreq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.04 + energy * 0.04, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+        osc.connect(gain); gain.connect(this.audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.2);
+      }
+      toggleVoice() {
+        this.voiceEnabled = !this.voiceEnabled;
+        if (!this.voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+        else this.speak('Voz de Sigma-13 Oracle Nexus activa.', AXIS_CONFIG.baseFreq);
+        return this.voiceEnabled;
+      }
+      speak(text, freq = AXIS_CONFIG.baseFreq) {
+        if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
+        const clean = cleanText(text);
+        if (!clean) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.lang = 'es-ES';
+        utter.rate = 1.02;
+        utter.pitch = Math.max(0.75, Math.min(1.35, 0.8 + freq / 1400));
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    const state = {
+      mouseX: window.innerWidth / 2, mouseY: window.innerHeight * 0.45,
+      targetX: window.innerWidth / 2, targetY: window.innerHeight * 0.45,
+      time: 0, coreColor: AXIS_CONFIG.baseColor, targetFreq: AXIS_CONFIG.baseFreq,
+      currentFreq: AXIS_CONFIG.baseFreq, energy: 0.32, targetEnergy: 0.32,
+      mood: AXIS_CONFIG.baseMood, emotionScore: 24, activeStep: -1, history: [], busy: false,
+    };
+
+    const canvasEl = document.getElementById('nexusCanvas');
+    const ctx = canvasEl.getContext('2d');
+    const ripples = [];
+    const particles = [];
+
+    function resizeCanvas() {
+      canvasEl.width = window.innerWidth;
+      canvasEl.height = window.innerHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    for (let i = 0; i < 52; i++) {
+      particles.push({ x: Math.random() * canvasEl.width, y: Math.random() * canvasEl.height, size: Math.random() * 1.6 + 0.5, vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.35 });
+    }
+    function spawnRipple(x, y, boost = 1) {
+      ripples.push({ x, y, radius: 10, alpha: 0.75 * boost });
+      if (ripples.length > 10) ripples.shift();
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      state.mouseX += (state.targetX - state.mouseX) * 0.1;
+      state.mouseY += (state.targetY - state.mouseY) * 0.1;
+      state.currentFreq += (state.targetFreq - state.currentFreq) * 0.05;
+      state.energy += (state.targetEnergy - state.energy) * 0.05;
+      state.time += 0.014 + state.energy * 0.025;
+
+      const breath = Math.sin(state.time) * (8 + state.energy * 14);
+      const color = state.coreColor;
+
+      const grad = ctx.createRadialGradient(state.mouseX, state.mouseY, 2, state.mouseX, state.mouseY, 68 + breath);
+      grad.addColorStop(0, hexToRgba(color, 0.68));
+      grad.addColorStop(1, 'transparent');
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(state.mouseX, state.mouseY, 68 + breath, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+
+      ctx.strokeStyle = hexToRgba(color, 0.34); ctx.lineWidth = 1.25;
+      for (let i = 1; i <= 4; i++) {
+        ctx.beginPath(); ctx.arc(state.mouse
