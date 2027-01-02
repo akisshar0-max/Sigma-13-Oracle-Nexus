@@ -1,1 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sigma-13 Oracle Nexus</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #030712;
+      color: #f8fafc;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #cosmosCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+      touch-action: none;
+    }
+    .nexus-frame {
+      box-shadow:
+        0 0 60px rgba(34, 211, 238, 0.14),
+        inset 0 0 0 1px rgba(229, 184, 91, 0.18);
+    }
+    .info-card {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(8, 47, 73, 0.55));
+      border: 1px solid rgba(229, 184, 91, 0.32);
+    }
+    .chat-scroll::-webkit-scrollbar { width: 5px; }
+    .chat-scroll::-webkit-scrollbar-thumb {
+      background: rgba(103, 197, 223, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="relative flex items-center justify-center p-2 sm:p-4">
+  <canvas id="cosmosCanvas"></canvas>
+
+  <main class="nexus-frame relative z-10 flex flex-col w-full max-w-2xl h-[96vh] sm:h-[92vh] rounded-3xl bg-slate-950/60 backdrop-blur-md border border-cyan-300/20 overflow-hidden">
+    <!-- Encabezado armónico -->
+    <header class="px-4 sm:px-6 py-3.5 border-b border-amber-300/15 bg-slate-950/70 flex items-center justify-between gap-3">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-wider text-cyan-200">SIGMA-13 ORACLE NEXUS</h1>
+        <p id="pulseLabel" class="text-[11px] text-amber-200/80">Eje 13 · Pivote 369 Hz · Espiral viva</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="keyStatus" class="hidden sm:inline-block rounded-full px-2.5 py-0.5 text-[10px] border border-white/15 bg-white/5 text-slate-300">
+          Modo Local
+        </span>
+        <button
+          id="openKeyBtn"
+          type="button"
+          class="rounded-full px-3 py-1.5 text-[11px] font-medium border border-amber-300/40 bg-amber-400/10 text-amber-200 hover:bg-amber-400/20 transition"
+        >
+          Llave AI
+        </button>
+      </div>
+    </header>
+
+    <!-- Historial de conversación -->
+    <section
+      id="chatLog"
+      class="chat-scroll flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-3"
+      aria-live="polite"
+    ></section>
+
+    <!-- Selector de modo -->
+    <!-- Modos eliminados para aligerar el archivo y facilitar su copia en Android -->
+
+    <!-- Barra de entrada -->
+    <form id="chatForm" class="p-3 sm:p-4 pt-2 border-t border-amber-300/15 bg-slate-950/80 flex items-end gap-2">
+      <textarea
+        id="promptInput"
+        rows="1"
+        placeholder="Escribe o pregunta a Sigma-13 Oracle Nexus..."
+        class="flex-1 resize-none max-h-28 rounded-2xl bg-slate-900/90 border border-cyan-300/25 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-400 focus:outline-none focus:border-amber-300/60"
+      ></textarea>
+      <button
+        type="submit"
+        class="shrink-0 rounded-2xl px-4 py-2.5 text-sm font-semibold bg-gradient-to-r from-cyan-400 to-amber-300 text-slate-950 hover:opacity-90 active:scale-95 transition"
+      >
+        Enviar
+      </button>
+    </form>
+  </main>
+
+  <!-- Cajón modal para Llave AI -->
+  <div id="keyModal" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-3xl bg-slate-950 border border-amber-300/35 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold tracking-wide text-amber-200">Conectar Llave Gemini (API Key)</h2>
+        <button id="closeKeyBtn" type="button" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Tu llave se guarda únicamente en este dispositivo (<code class="text-cyan-300">localStorage</code>). Activa el diálogo con Gemini, infografías con datos externos (Google Search) e imágenes infográficas. Sin llave, funciona en modo local.
+      </p>
+      <input
+        id="apiKeyInput"
+        type="password"
+        placeholder="AIzaSy..."
+        class="w-full rounded-xl bg-slate-900 border border-cyan-300/30 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-300"
+      />
+      <div class="flex items-center justify-end gap-2">
+        <button id="clearKeyBtn" type="button" class="rounded-xl px-3 py-1.5 text-xs border border-white/15 text-slate-300 hover:bg-white/10">
+          Borrar
+        </button>
+        <button id="saveKeyBtn" type="button" class="rounded-xl px-4 py-1.5 text-xs font-semibold bg-amber-300 text-slate-950 hover:opacity-90">
+          Guardar llave
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('cosmosCanvas');
+      const ctx = canvas.getContext('2d');
+      const chatLog = document.getElementById('chatLog');
+      const chatForm = document.getElementById('chatForm');
+      const promptInput = document.getElementById('promptInput');
+      const pulseLabel = document.getElementById('pulseLabel');
+      const openKeyBtn = document.getElementById('openKeyBtn');
+      const closeKeyBtn = document.getElementById('closeKeyBtn');
+      const saveKeyBtn = document.getElementById('saveKeyBtn');
+      const clearKeyBtn = document.getElementById('clearKeyBtn');
+      const keyModal = document.getElementById('keyModal');
+      const apiKeyInput = document.getElementById('apiKeyInput');
+      const keyStatus = document.getElementById('keyStatus');
+
+      const STORAGE_KEY = 'sigma13_nexus_gemini_key';
+      const memory = [];
+
+      // --- Estado cósmico de la espiral + 13 nodos ---
+      const cosmos = {
+        w: window.innerWidth,
+        h: window.innerHeight,
+        t: 0,
+        hue: 190,
+        particles: [],
+        ripples: [],
+      };
+
+      function resizeCanvas() {
+        cosmos.w = canvas.width = window.innerWidth;
+        cosmos.h = canvas.height = window.innerHeight;
+      }
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      for (let i = 0; i < 110; i++) {
+        cosmos.particles.push({
+          angle: Math.random() * Math.PI * 2,
+          radius: 40 + Math.random() * Math.max(window.innerWidth, window.innerHeight) * 0.55,
+          speed: 0.0012 + Math.random() * 0.0032,
+          size: 1 + Math.random() * 2.2,
+          hueShift: Math.random() * 60 - 30,
+        });
+      }
+
+      function triggerImpulse(x, y, maxR = 90, alpha = 0.7) {
+        cosmos.ripples.push({ x, y, r: 8, maxR, alpha, hue: cosmos.hue });
+        if (cosmos.ripples.length > 10) cosmos.ripples.shift();
+      }
+
+      window.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button, input, textarea, a')) return;
+        cosmos.hue = (cosmos.hue + 28) % 360;
+        triggerImpulse(e.clientX, e.clientY, 120, 0.75);
+      });
+
+      function animateCosmos() {
+        cosmos.t += 0.008;
+        cosmos.hue = (cosmos.hue + 0.08) % 360;
+        const cx = cosmos.w / 2;
+        const cy = cosmos.h / 2;
+
+        ctx.fillStyle = 'rgba(3, 7, 18, 0.2)';
+        ctx.fillRect(0, 0, cosmos.w, cosmos.h);
+
+        // Espiral cósmica de color cambiante
+        ctx.save();
+        ctx.translate(cx, cy);
+        for (let arm = 0; arm < 3; arm++) {
+          ctx.beginPath();
+          const armOffset = (arm * Math.PI * 2) / 3;
+          for (let i = 0; i < 120; i++) {
+            const a = i * 0.14 + cosmos.t * 1.15 + armOffset;
+            const r = i * (Math.min(cosmos.w, cosmos.h) * 0.0065);
+            const x = Math.cos(a) * r;
+            const y = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = `hsla(${(cosmos.hue + arm * 42) % 360}, 90%, 62%, 0.28)`;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
+
+        // Corona orbital de 13 nodos (Eje 13)
+        const ringR = Math.min(cosmos.w, cosmos.h) * 0.28;
+        const nodes = [];
+        for (let i = 0; i < 13; i++) {
+          const a = (i / 13) * Math.PI * 2 - cosmos.t * 0.5;
+          const x = Math.cos(a) * ringR;
+          const y = Math.sin(a) * ringR;
+          nodes.push({ x, y });
+          ctx.fillStyle = i % 2 === 0 ? '#67c5df' : '#e5b85b';
+          ctx.beginPath();
+          ctx.arc(x, y, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(229, 184, 91, 0.14)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        nodes.forEach((n, idx) => (idx === 0 ? ctx.moveTo(n.x, n.y) : ctx.lineTo(n.x, n.y)));
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        // Partículas orbitales
+        for (const p of cosmos.particles) {
+          p.angle += p.speed;
+          const px = cx + Math.cos(p.angle) * p.radius;
+          const py = cy + Math.sin(p.angle) * p.radius;
+          ctx.fillStyle = `hsla(${(cosmos.hue + p.hueShift + 360) % 360}, 95%, 72%, 0.55)`;
+          ctx.beginPath();
+          ctx.arc(px, py, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Ondas táctiles
+        for (let i = cosmos.ripples.length - 1; i >= 0; i--) {
+          const rp = cosmos.ripples[i];
+          rp.r += 2.8;
+          rp.alpha -= 0.014;
+          if (rp.alpha <= 0) {
+            cosmos.ripples.splice(i, 1);
+            continue;
+          }
+          ctx.strokeStyle = `hsla(${rp.hue}, 95%, 68%, ${rp.alpha})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        requestAnimationFrame(animateCosmos);
+      }
+      animateCosmos();
+
+      // --- Gestión de llave Gemini ---
+      function readStoredKey() {
+        try { return (localStorage.getItem(STORAGE_KEY) || '').trim(); } catch (_) { return ''; }
+      }
+      function updateKeyBadge() {
+        const hasKey = Boolean(readStoredKey());
+        keyStatus.textContent = hasKey ? 'Gemini Activo' : 'Modo Local';
+        keyStatus.className = hasKey
+          ? 'hidden sm:inline-block rounded-full px-2.5 py-0.5 text-[10px] border border-cyan-300/50 bg-cyan-400/15 text-cyan-200'
+          : 'hidden sm:inline-block rounded-full px-2.5 py-0.5 text-[10px] border border-white/15 bg-white/5 text-slate-300';
+      }
+      updateKeyBadge();
+
+      openKeyBtn.addEventListener('click', () => {
+        apiKeyInput.value = readStoredKey();
+        keyModal.classList.remove('hidden');
+      });
+      closeKeyBtn.addEventListener('click', () => keyModal.classList.add('hidden'));
+      saveKeyBtn.addEventListener('click', () => {
+        try {
+          const val = apiKeyInput.value.trim();
+          if (val) localStorage.setItem(STORAGE_KEY, val);
+          else localStorage.removeItem(STORAGE_KEY);
+        } catch (_) {}
+        updateKeyBadge();
+        keyModal.classList.add('hidden');
+      });
+      clearKeyBtn.addEventListener('click', () => {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+        apiKeyInput.value = '';
+        updateKeyBadge();
+        keyModal.classList.add('hidden');
+      });
+
+      // --- Utilidades de UI ---
+      function appendMessage(role, text, hue = 190) {
+        const row = document.createElement('div');
+        row.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
+        const bubble = document.createElement('div');
+        bubble.className = role === 'user'
+          ? 'max-w-[85%] rounded-2xl rounded-br-sm px-3.5 py-2.5 text-sm bg-cyan-400/20 border border-cyan-300/35 text-cyan-50 whitespace-pre-wrap'
+          : 'max-w-[88%] rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-sm bg-slate-900/85 border border-amber-300/25 text-slate-100 whitespace-pre-wrap';
+        bubble.textContent = text;
+        row.appendChild(bubble);
+        chatLog.appendChild(row);
+        chatLog.scrollTop = chatLog.scrollHeight;
+        if (role === 'ai') cosmos.hue = hue;
+      }
+
+      // --- Respaldo local Eje 13 ---
+      function generateAiReply(text) {
+        const t = text.trim();
+        const mod = (/^-?\d+$/.test(t) ? Math.abs(parseInt(t, 10)) : Array.from(t).reduce((a, c) => a + c.charCodeAt(0), 0)) % 13;
+        const hue = (mod * 28 + 165) % 360;
+        let reply = '';
+        if (/^-?\d+$/.test(t)) {
+          const n = Math.abs(parseInt(t, 10));
+          reply = mod === 0
+            ? `${n} es múltiplo exacto del eje 13 (residuo 0).`
+            : `${n} deja residuo ${mod} mod 13 (retorno al eje: +${13 - mod}).`;
+        } else {
+          reply = `Lectura local Sigma-13 (mod 13 = ${mod} · pivote 369 Hz). Conecta tu llave en "Llave AI" para activar Gemini.`;
+        }
+        return { reply, hue };
+      }
+
+      // --- Llamada a Gemini ---
+      async function fetchGeminiReply(userText, apiKey) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const contents = memory.slice(-8).map((m) => ({
+          role: m.role === 'ai' ? 'model' : 'user',
+          parts: [{ text: m.text }]
+        }));
+        contents.push({ role: 'user', parts: [{ text: userText }] });
+        const payload = {
+          contents,
+          systemInstruction: {
+            parts: [{ text: 'Eres Sigma-13 Oracle Nexus. Responde en español con claridad, elegancia estructural y profundidad sin perder calidez.' }]
+          }
+        };
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error?.message || `HTTP ${res.status}`);
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('Respuesta vacía de Gemini');
+        return text.trim();
+      }
+
+      async function handleSend(rawText) {
+        const text = rawText.trim();
+        if (!text) return;
+        memory.push({ role: 'user', text });
+        appendMessage('user', text);
+        promptInput.value = '';
+        promptInput.style.height = 'auto';
+        triggerImpulse(cosmos.w * 0.5, cosmos.h * 0.45, 95, 0.8);
+
+        const apiKey = readStoredKey();
+        const fallback = generateAiReply(text);
+
+        if (!apiKey) {
+          memory.push({ role: 'ai', text: fallback.reply });
+          appendMessage('ai', fallback.reply, fallback.hue);
+          pulseLabel.textContent = `Local · espectro ${Math.round(fallback.hue)}°`;
+          return;
+        }
+
+        pulseLabel.textContent = 'Consultando Gemini · espiral activa';
+        try {
+          const reply = await fetchGeminiReply(text, apiKey);
+          memory.push({ role: 'ai', text: reply });
+          appendMessage('ai', reply, (fallback.hue + 40) % 360);
+          pulseLabel.textContent = `Gemini · espectro ${Math.round(cosmos.hue)}°`;
+        } catch (err) {
+          const notice = `${fallback.reply} (Respaldo local: ${err.message})`;
+          memory.push({ role: 'ai', text: notice });
+          appendMessage('ai', notice, fallback.hue);
+          pulseLabel.textContent = 'Respaldo local';
+        }
+      }
+
+      chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleSend(promptInput.value);
+      });
+      promptInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          handleSend(promptInput.value);
+        }
+      });
+      promptInput.addEventListener('input', () => {
+        promptInput.style.height = 'auto';
+        promptInput.style.height = Math.min(promptInput.scrollHeight, 112) + 'px';
+      });
+
+      // Mensaje inicial
+      appendMessage(
+        'ai',
+        'Sigma-13 Oracle Nexus activo. Eje 13 · Pivote 369 Hz. Toca el fondo para expandir ondas o conecta tu llave Gemini en "Llave AI".',
+        190
+      );
+    })();
+  </script>
+</body>
+</html>
+
 
